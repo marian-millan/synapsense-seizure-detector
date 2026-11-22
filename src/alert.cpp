@@ -3,6 +3,7 @@
 #include "alert.h"
 #include "ble_link.h"
 #include "led.h"
+#include "battery.h"
 
 enum State { DISARMED, MONITORING, PRE_ALERT, ALERTED };
 
@@ -22,8 +23,6 @@ static char alertText[64];
 static bool alertPending = false;
 
 static char statusText[64];
-
-static uint8_t batteryPercent() { return 100; }  // TODO: SAADC reading
 
 // ---------------------------------------------------------------------------
 
@@ -139,6 +138,15 @@ void alertCommand(const char *cmd) {
     setState(MONITORING, "MONITORING");
   } else if (strcmp(cmd, "STATUS") == 0) {
     bleSendStatus(statusText);
+  } else if (strcmp(cmd, "BAT") == 0) {
+    batteryReadNow();
+    char msg[48];
+    // %f isn't always supported by printf on microcontrollers, so print
+    // the voltage as whole volts + hundredths
+    unsigned cv = (unsigned)(batteryVoltage() * 100 + 0.5f);
+    snprintf(msg, sizeof(msg), "BATTERY: %u.%02u V, %u%%%s", cv / 100, cv % 100,
+             batteryPercent(), batteryOnUsb() ? ", on USB" : "");
+    bleSendStatus(msg);
   } else {
     bleSendStatus("Unknown command");
   }

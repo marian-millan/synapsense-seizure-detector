@@ -81,7 +81,7 @@ Install **nRF Connect for Mobile** (by Nordic Semiconductor) and allow its
 Bluetooth permissions.
 
 1. Scan and connect to **SynapSense**. The blue LED turns on.
-2. **Battery Service** shows the battery level (a placeholder 100% for now).
+2. **Battery Service** shows the battery level (see "Battery" below).
 3. Open the SynapSense service. For `5E1F0002…` (alert) and `5E1F0004…`
    (status), tap the subscribe button so updates get pushed to the phone,
    and the quote button to show them as text.
@@ -94,6 +94,7 @@ Bluetooth permissions.
 | `ACK` | Clears an alert |
 | `DISARM` / `ARM` | Turns monitoring off / on |
 | `STATUS` | Sends the current status again |
+| `BAT` | Reads the battery right now and shows the voltage on status |
 
 Try it: write `TEST`, watch the red LED blink and the status change to
 `PRE-ALERT`. Then either write `CANCEL` (status says `CANCELLED`) or wait 10
@@ -114,17 +115,35 @@ BLE status: ALERT SENT: write ACK to clear
 Heads up: nRF Connect's log tab doesn't list incoming notifications, so check
 the values on the services tab instead.
 
+## Battery
+
+The watch reads the battery voltage once a minute with the chip's ADC and
+turns it into a percentage. It shows up in three places: the Battery Service
+in nRF Connect, the `bat` part of every alert, and the serial monitor
+(`BAT: 3.92 V, 70%`).
+
+If it drops below 15% the status changes to `LOW BATTERY`. That's reported
+separately from seizure alerts, so a dead battery never looks like a seizure.
+
+With only USB plugged in and no battery, the reading is meaningless (it
+shows whatever the charger chip outputs), so test it on battery.
+
+Hardware note for whoever wires the battery: on the XIAO, pin P0.14 must stay
+LOW. The code sets it LOW at startup. Driving it HIGH can damage the
+battery-sense pin.
+
 ## Code layout
 
 ```
 include/        headers (what each part can do)
-  led.h  imu.h  ble_link.h  alert.h
+  led.h  imu.h  ble_link.h  alert.h  battery.h
 src/
   main.cpp      setup and the main loop
   led.cpp       RGB LED, written straight to the GPIO registers
   imu.cpp       reads the accelerometer and gyroscope
   ble_link.cpp  Bluetooth services (just moves data to and from the phone)
   alert.cpp     pre-alert, cancel, cooldown and the LED patterns
+  battery.cpp   battery voltage with the ADC, written straight to its registers
 ```
 
 Each part lives in its own file so we can work on them at the same time
@@ -132,7 +151,6 @@ without stepping on each other.
 
 ## Still to do
 
-- Real battery level from the ADC
 - Timer interrupt for IMU sampling instead of `millis()`
 - Detection algorithm (it calls `alertDetected(confidence)` when it fires)
 - Cancel by double-tapping the watch, not just from the phone

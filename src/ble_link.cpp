@@ -39,7 +39,7 @@ bool bleInit() {
   synapService.addCharacteristic(statusChar);
   BLE.addService(synapService);
 
-  batteryLevel.writeValue(100);  // TODO: real value from SAADC
+  batteryLevel.writeValue(0);    // real value comes from battery.cpp
   alertChar.writeValue("no events");
   statusChar.writeValue("starting");
   controlChar.setEventHandler(BLEWritten, onControlWritten);

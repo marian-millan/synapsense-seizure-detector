@@ -11,6 +11,7 @@
 #include "imu.h"
 #include "ble_link.h"
 #include "alert.h"
+#include "battery.h"
 
 // Stream IMU data over serial (Teleplot format)? Set in platformio.ini:
 //   -D PRINT_IMU=1  -> print ax..gz at 50 Hz
@@ -36,6 +37,7 @@ void setup() {
   Serial.print("IMU: "); Serial.println(imuOk ? "OK" : "FAILED");
   Serial.print("BLE: "); Serial.println(bleOk ? "advertising as SynapSense" : "FAILED");
 
+  batteryInit();          // after BLE: it updates the Battery Service
   alertInit();
   alertSetFault(!imuOk || !bleOk);
 }
@@ -64,5 +66,6 @@ void loop() {
     //   alertDetected(confidence);   // confidence 0-100
   }
 
+  batteryUpdate();
   alertUpdate();
 }

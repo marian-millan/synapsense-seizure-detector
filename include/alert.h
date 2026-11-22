@@ -23,5 +23,5 @@ void alertSetFault(bool fault);        // sensor/BLE problem: red LED solid
 // confidence: 0-100
 void alertDetected(uint8_t confidence);
 
-// Commands from the phone: TEST, CANCEL, ACK, ARM, DISARM, STATUS
+// Commands from the phone: TEST, CANCEL, ACK, ARM, DISARM, STATUS, BAT
 void alertCommand(const char *cmd);
