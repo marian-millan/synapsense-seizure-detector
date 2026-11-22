@@ -1,21 +1,11 @@
-# SynapSense
+# Embedded Challenge
 
-Our Embedded Challenge (Fall 2026) project: a wrist-worn device that watches
+Embedded Challenge (Fall 2026) project: a wrist-worn device that watches
 for the kind of movement you see in a tonic-clonic seizure and sends an alert
 to a phone over Bluetooth.
 
 It runs on the **Seeed Studio XIAO nRF52840 Sense**, which has a motion sensor
 (accelerometer + gyroscope) and Bluetooth built in.
-
-> This is a student prototype, not a medical device.
-
-## Who's doing what
-
-| Person | Working on |
-|--------|------------|
-| Ilayda | Bluetooth, project setup, detection if there's time |
-| Hans   | Recording IMU data and the detection algorithm |
-| Marian | Circuit, enclosure and testing |
 
 ## Getting started
 
@@ -47,12 +37,6 @@ line in `platformio.ini` and upload again:
 ```ini
 -D PRINT_IMU=1
 ```
-
-### Red squiggles in VS Code
-
-If VS Code underlines `NRF_P0` in red but the build succeeds, it's just the
-editor not finding a header. Run **PlatformIO: Rebuild IntelliSense Index**
-from the command palette. If Build says SUCCESS, the code is fine.
 
 ## LED
 
