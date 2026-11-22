@@ -12,6 +12,7 @@
 #include "ble_link.h"
 #include "alert.h"
 #include "battery.h"
+#include "sampler.h"
 
 // Stream IMU data over serial (Teleplot format)? Set in platformio.ini:
 //   -D PRINT_IMU=1  -> print ax..gz at 50 Hz
@@ -19,8 +20,6 @@
 #ifndef PRINT_IMU
 #define PRINT_IMU 0
 #endif
-
-static const uint32_t SAMPLE_PERIOD_MS = 20;    // 50 Hz
 
 static bool imuOk = false;
 
@@ -38,21 +37,22 @@ void setup() {
   Serial.print("BLE: "); Serial.println(bleOk ? "advertising as SynapSense" : "FAILED");
 
   batteryInit();          // after BLE: it updates the Battery Service
+  if (imuOk) samplerInit();  // 50 Hz timer interrupt
   alertInit();
   alertSetFault(!imuOk || !bleOk);
 }
 
 void loop() {
-  static uint32_t lastSample = 0;
-  uint32_t now = millis();
+  static uint32_t samplesThisPeriod = 0;
+  static uint32_t lastReport = 0;
 
   blePoll();
 
-  // TODO: replace millis() polling with a hardware timer (RTC) interrupt
-  if (imuOk && now - lastSample >= SAMPLE_PERIOD_MS) {
-    lastSample = now;
-    ImuSample s;
-    imuRead(s);
+  // The timer interrupt ticks every 20 ms; samplerUpdate() reads the IMU
+  // and stores the sample in the 5-second window.
+  if (imuOk && samplerUpdate()) {
+    samplesThisPeriod++;
+    const ImuSample &s = samplerLatest();
 #if PRINT_IMU
     // Teleplot format, same as the class examples
     Serial.print(">ax:"); Serial.println(s.ax);
@@ -61,9 +61,22 @@ void loop() {
     Serial.print(">gx:"); Serial.println(s.gx);
     Serial.print(">gy:"); Serial.println(s.gy);
     Serial.print(">gz:"); Serial.println(s.gz);
+#else
+    (void)s;
 #endif
-    // TODO (detector): when a seizure-like pattern is found, call
+    // TODO (detector): look at the window with samplerWindow(...) and when a
+    // seizure-like pattern is found, call
     //   alertDetected(confidence);   // confidence 0-100
+  }
+
+  // Every 10 s, check the sampling really runs at 50 Hz (expect 500)
+  if (millis() - lastReport >= 10000) {
+    lastReport = millis();
+    Serial.print("IMU: "); Serial.print(samplesThisPeriod);
+    Serial.print(" samples in 10 s, window "); Serial.print(samplerCount());
+    Serial.print("/"); Serial.print(WINDOW_LEN);
+    Serial.print(", missed "); Serial.println(samplerMissed());
+    samplesThisPeriod = 0;
   }
 
   batteryUpdate();

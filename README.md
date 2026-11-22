@@ -115,6 +115,31 @@ BLE status: ALERT SENT: write ACK to clear
 Heads up: nRF Connect's log tab doesn't list incoming notifications, so check
 the values on the services tab instead.
 
+## IMU sampling
+
+The IMU is sampled at exactly 50 Hz by a hardware timer (TIMER4) that fires
+an interrupt every 20 ms. The interrupt just counts the tick; the main loop
+then reads the IMU and stores the sample. (The IMU is on I2C, which can't be
+used from inside an interrupt on this framework.)
+
+The last 5 seconds (250 samples) are kept in a ring buffer. The detector can
+grab them, oldest first, with:
+
+```cpp
+ImuSample w[WINDOW_LEN];
+samplerWindow(w, WINDOW_LEN);
+```
+
+Every 10 seconds the serial monitor prints a check:
+
+```
+IMU: 500 samples in 10 s, window 250/250, missed 0
+```
+
+500 means it's really running at 50 Hz. `missed` counts ticks the loop was too
+busy to handle and should stay at 0. The first line after startup shows fewer
+samples because it includes the boot time.
+
 ## Battery
 
 The watch reads the battery voltage once a minute with the chip's ADC and
@@ -136,11 +161,12 @@ battery-sense pin.
 
 ```
 include/        headers (what each part can do)
-  led.h  imu.h  ble_link.h  alert.h  battery.h
+  led.h  imu.h  sampler.h  ble_link.h  alert.h  battery.h
 src/
   main.cpp      setup and the main loop
   led.cpp       RGB LED, written straight to the GPIO registers
   imu.cpp       reads the accelerometer and gyroscope
+  sampler.cpp   50 Hz timer interrupt and the 5 s ring buffer of samples
   ble_link.cpp  Bluetooth services (just moves data to and from the phone)
   alert.cpp     pre-alert, cancel, cooldown and the LED patterns
   battery.cpp   battery voltage with the ADC, written straight to its registers
@@ -151,6 +177,5 @@ without stepping on each other.
 
 ## Still to do
 
-- Timer interrupt for IMU sampling instead of `millis()`
 - Detection algorithm (it calls `alertDetected(confidence)` when it fires)
 - Cancel by double-tapping the watch, not just from the phone
