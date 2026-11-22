@@ -1,15 +1,16 @@
 // SynapSense - wrist-worn seizure detection prototype
-// First bring-up test: LED + IMU streaming over serial + BLE advertising.
 //
 // LED meaning:
-//   green blink : running
-//   blue on     : phone connected over BLE
-//   red on      : IMU or BLE failed to start
+//   green blink      : monitoring
+//   red fast blink   : pre-alert (10 s to cancel)
+//   red solid        : alert sent, or IMU/BLE failed to start
+//   blue on          : phone connected over BLE
 
 #include <Arduino.h>
 #include "led.h"
 #include "imu.h"
 #include "ble_link.h"
+#include "alert.h"
 
 // Stream IMU data over serial (Teleplot format)? Set in platformio.ini:
 //   -D PRINT_IMU=1  -> print ax..gz at 50 Hz
@@ -19,7 +20,6 @@
 #endif
 
 static const uint32_t SAMPLE_PERIOD_MS = 20;    // 50 Hz
-static const uint32_t HEARTBEAT_MS     = 500;
 
 static bool imuOk = false;
 
@@ -36,12 +36,12 @@ void setup() {
   Serial.print("IMU: "); Serial.println(imuOk ? "OK" : "FAILED");
   Serial.print("BLE: "); Serial.println(bleOk ? "advertising as SynapSense" : "FAILED");
 
-  if (!imuOk || !bleOk) ledOn(LED_RED_BIT);
+  alertInit();
+  alertSetFault(!imuOk || !bleOk);
 }
 
 void loop() {
   static uint32_t lastSample = 0;
-  static uint32_t lastBeat = 0;
   uint32_t now = millis();
 
   blePoll();
@@ -60,11 +60,9 @@ void loop() {
     Serial.print(">gy:"); Serial.println(s.gy);
     Serial.print(">gz:"); Serial.println(s.gz);
 #endif
+    // TODO (detector): when a seizure-like pattern is found, call
+    //   alertDetected(confidence);   // confidence 0-100
   }
 
-  if (now - lastBeat >= HEARTBEAT_MS) {
-    lastBeat = now;
-    ledToggle(LED_GREEN_BIT);
-    if (bleConnected()) ledOn(LED_BLUE_BIT); else ledOff(LED_BLUE_BIT);
-  }
+  alertUpdate();
 }

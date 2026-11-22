@@ -42,9 +42,38 @@ line in `platformio.ini` and upload again:
 
 | LED | Meaning |
 |-----|---------|
-| Green blinking | Running |
+| Green blinking | Monitoring |
+| Red fast blinking | Pre-alert: something was detected, 10 seconds to cancel |
+| Red solid | Alert sent to the phone (or the IMU/Bluetooth didn't start) |
 | Blue | A phone is connected |
-| Red | The IMU or Bluetooth didn't start (check the serial monitor) |
+
+## How an alert works
+
+When the detector thinks it sees a seizure, the watch doesn't message the
+phone straight away:
+
+1. **Pre-alert.** The red LED blinks fast for 10 seconds. If the wearer is
+   fine (say they were just shaking their hand), they can cancel it by writing
+   `CANCEL` from the phone.
+2. **Alert.** If nobody cancels, the alert goes to the phone and the red LED
+   stays on. Writing `ACK` clears it.
+3. **Cooldown.** For 60 seconds after an alert, new detections are ignored,
+   so one long seizure doesn't send a pile of alerts.
+
+If the phone isn't connected (or isn't subscribed) when the alert fires, the
+watch keeps it and sends it as soon as the phone subscribes again.
+
+The alert looks like this:
+
+```
+SEIZURE ALERT | conf 87% | t=00:12:41 | bat 100%
+```
+
+`conf` is how sure the detector is, `t` is the time since the watch was
+turned on (there's no real clock on the board), and `bat` is the battery.
+Alerts triggered with `TEST` start with `[TEST]`.
+
+The timings are at the top of `include/alert.h`.
 
 ## Testing Bluetooth with your phone
 
@@ -53,35 +82,49 @@ Bluetooth permissions.
 
 1. Scan and connect to **SynapSense**. The blue LED turns on.
 2. **Battery Service** shows the battery level (a placeholder 100% for now).
-3. In the SynapSense service:
-   - `5E1F0002…` is the **alert**. Tap the subscribe button so the phone
-     gets alerts pushed to it, and the quote button to show it as text.
-   - `5E1F0003…` is **control**. Write `TEST` to it as UTF-8 text.
-4. The alert should change by itself to something like
-   `TEST ALERT #3 | t=120s | link OK`. The number goes up each time.
+3. Open the SynapSense service. For `5E1F0002…` (alert) and `5E1F0004…`
+   (status), tap the subscribe button so updates get pushed to the phone,
+   and the quote button to show them as text.
+4. Write commands to `5E1F0003…` (control) as UTF-8 text:
 
-The serial monitor shows the board's side of it:
+| Command | What it does |
+|---------|--------------|
+| `TEST` | Pretends the detector fired, so you can try the whole flow |
+| `CANCEL` | Cancels a pre-alert |
+| `ACK` | Clears an alert |
+| `DISARM` / `ARM` | Turns monitoring off / on |
+| `STATUS` | Sends the current status again |
+
+Try it: write `TEST`, watch the red LED blink and the status change to
+`PRE-ALERT`. Then either write `CANCEL` (status says `CANCELLED`) or wait 10
+seconds and the alert shows up. Remember the 60 second cooldown after an
+alert; `TEST` is ignored until it's over.
+
+The serial monitor shows the board's side:
 
 ```
 BLE cmd: 'TEST'
-BLE alert: TEST ALERT #3 | t=120s | link OK  (notified)
+BLE status: PRE-ALERT: write CANCEL within 10 s
+BLE alert: [TEST] SEIZURE ALERT | conf 90% | t=00:02:13 | bat 100%  (notified)
+BLE status: ALERT SENT: write ACK to clear
 ```
 
 `(notified)` means the phone was subscribed and the alert was pushed to it.
 
 Heads up: nRF Connect's log tab doesn't list incoming notifications, so check
-the value on the services tab instead.
+the values on the services tab instead.
 
 ## Code layout
 
 ```
 include/        headers (what each part can do)
-  led.h  imu.h  ble_link.h
+  led.h  imu.h  ble_link.h  alert.h
 src/
   main.cpp      setup and the main loop
   led.cpp       RGB LED, written straight to the GPIO registers
   imu.cpp       reads the accelerometer and gyroscope
-  ble_link.cpp  Bluetooth services and alerts
+  ble_link.cpp  Bluetooth services (just moves data to and from the phone)
+  alert.cpp     pre-alert, cancel, cooldown and the LED patterns
 ```
 
 Each part lives in its own file so we can work on them at the same time
@@ -91,6 +134,5 @@ without stepping on each other.
 
 - Real battery level from the ADC
 - Timer interrupt for IMU sampling instead of `millis()`
-- Detection algorithm
-- Pre-alert with a cancel window, and the rest of the control commands
-  (ACK, CANCEL, ARM, DISARM)
+- Detection algorithm (it calls `alertDetected(confidence)` when it fires)
+- Cancel by double-tapping the watch, not just from the phone
