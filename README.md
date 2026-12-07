@@ -122,6 +122,11 @@ an interrupt every 20 ms. The interrupt just counts the tick; the main loop
 then reads the IMU and stores the sample. (The IMU is on I2C, which can't be
 used from inside an interrupt on this framework.)
 
+Readings are calibrated before they're stored. Keep the watch still for a few
+seconds when it turns on so it can measure the gyro bias; if it's moving,
+it uses the saved values from `imu-test/` instead. The accelerometer offsets
+also come from there, and they belong to the board that was tested.
+
 The last 5 seconds (250 samples) are kept in a ring buffer. The detector can
 grab them, oldest first, with:
 

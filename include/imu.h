@@ -7,5 +7,7 @@ struct ImuSample {
   float gx, gy, gz;  // angular rate, deg/s
 };
 
-bool imuInit();                // returns false if the IMU did not respond
-void imuRead(ImuSample &out);
+// Starts the IMU and measures the gyro bias for about a second (keep the watch
+// still). Returns false if the IMU did not respond.
+bool imuInit();
+void imuRead(ImuSample &out);  // calibrated reading
