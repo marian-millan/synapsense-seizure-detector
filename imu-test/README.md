@@ -49,7 +49,7 @@ Trigger the pre-alert after ~5 seizure-like windows in a row (~10 s).
 
 - Running is excluded by frequency; clapping by gyro
 - Weak seizure not detected (expected)
-- Data from 1 person with simulated seizures → starting point, not validated
+  
 
 ## For imu.cpp
 Before `imu.begin()`, add:
