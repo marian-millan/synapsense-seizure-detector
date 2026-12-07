@@ -13,6 +13,7 @@
 #include "alert.h"
 #include "battery.h"
 #include "sampler.h"
+#include "seizure_detector.h"
 
 // Stream IMU data over serial (Teleplot format)? Set in platformio.ini:
 //   -D PRINT_IMU=1  -> print ax..gz at 50 Hz
@@ -22,6 +23,34 @@
 #endif
 
 static bool imuOk = false;
+
+static SeizureDetector detector;
+
+// Runs after every new IMU sample. Twice a second, checks the last 2 seconds
+// of movement and starts the alert flow if it looks like a seizure.
+static void runDetector() {
+  static ImuSample recent[FEATURE_WINDOW_LEN];   // static: keeps 2.4 KB off the stack
+  static uint32_t newSamples = 0;
+
+  if (++newSamples < DETECTION_INTERVAL) return;
+  newSamples = 0;
+
+  // Not enough data yet (first 2 seconds after power on)
+  if (samplerWindow(recent, FEATURE_WINDOW_LEN) < FEATURE_WINDOW_LEN) return;
+
+  MotionFeatures f = extractFeatures(recent);
+  DetectionResult r = detector.update(f);
+
+  if (r.candidate) {   // only print suspicious movement, useful for tuning
+    Serial.print("DET: var ");  Serial.print(f.accelVariance, 3);
+    Serial.print(", gyro ");    Serial.print(f.gyroMean, 1);
+    Serial.print(", rhythm ");  Serial.print(f.rhythmicity, 2);
+    Serial.print(", freq ");    Serial.print(f.dominantFrequency, 1);
+    Serial.println(r.newDetection ? " Hz -> DETECTED" : " Hz");
+  }
+
+  if (r.newDetection) alertDetected(r.confidence);
+}
 
 void setup() {
   ledInit();
@@ -64,9 +93,7 @@ void loop() {
 #else
     (void)s;
 #endif
-    // TODO (detector): look at the window with samplerWindow(...) and when a
-    // seizure-like pattern is found, call
-    //   alertDetected(confidence);   // confidence 0-100
+    runDetector();
   }
 
   // Every 10 s, check the sampling really runs at 50 Hz (expect 500)
