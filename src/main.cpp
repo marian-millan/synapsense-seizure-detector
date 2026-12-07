@@ -22,6 +22,11 @@
 #define PRINT_IMU 0
 #endif
 
+// Print every detector check, for tuning? -D PRINT_DET=1 in platformio.ini
+#ifndef PRINT_DET
+#define PRINT_DET 0
+#endif
+
 static bool imuOk = false;
 
 static SeizureDetector detector;
@@ -41,7 +46,7 @@ static void runDetector() {
   MotionFeatures f = extractFeatures(recent);
   DetectionResult r = detector.update(f);
 
-  if (r.candidate) {   // only print suspicious movement, useful for tuning
+  if (PRINT_DET || r.candidate) {   // normally only print suspicious movement
     Serial.print("DET: var ");  Serial.print(f.accelVariance, 3);
     Serial.print(", gyro ");    Serial.print(f.gyroMean, 1);
     Serial.print(", rhythm ");  Serial.print(f.rhythmicity, 2);
