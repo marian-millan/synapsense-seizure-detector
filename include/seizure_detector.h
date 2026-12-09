@@ -4,6 +4,8 @@
 
 // Analyze a new window every 0.5 seconds
 static constexpr uint32_t DETECTION_INTERVAL = SAMPLE_RATE_HZ / 2;
+// Seizure-like checks needed in a row (6 x 0.5 s = ~4.5 s of shaking)
+static constexpr uint32_t REQUIRED_WINDOWS = 6;
 
 struct DetectionResult {
     bool candidate;
