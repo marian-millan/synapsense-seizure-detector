@@ -1,13 +1,11 @@
 #include "seizure_detector.h"
 
-// Provisional thresholds, to be tuned using recorded IMU data
-static constexpr float MIN_ACCEL_VARIANCE = 0.05f;
-static constexpr float MIN_GYRO_MEAN = 15.0f;
-static constexpr float MIN_RHYTHMICITY = 0.75f;
-static constexpr float MIN_FREQUENCY = 2.0f;
-static constexpr float MAX_FREQUENCY = 8.0f;
-
-static constexpr uint32_t REQUIRED_WINDOWS = 4;
+// Thresholds tuned on Marian's wrist recordings (imu-test/wearing_test.xlsx)
+static constexpr float MIN_ACCEL_VARIANCE = 0.10f;// g^2
+static constexpr float MIN_GYRO_MEAN = 150.0f;// deg/s
+static constexpr float MIN_RHYTHMICITY = 0.30f;
+static constexpr float MIN_FREQUENCY = 3.0f;// Hz
+static constexpr float MAX_FREQUENCY = 8.0f;// Hz
 
 DetectionResult SeizureDetector::update(
     const MotionFeatures& features
