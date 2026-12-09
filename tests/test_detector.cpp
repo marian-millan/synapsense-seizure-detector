@@ -54,7 +54,7 @@ void generateIrregular() {
             0,
             1.0f + 0.8f * noise,
             0,
-            80.0f * noise,
+            400.0f * noise,
             0
         };
     }
@@ -101,14 +101,14 @@ int main() {
 
     printFeatures(irregular);
 
-    assert(irregular.accelVariance >= 0.05f);
-    assert(irregular.gyroMean >= 15.0f);
+    assert(irregular.accelVariance >= 0.10f);
+    assert(irregular.gyroMean >= 150.0f);
     assert(!detector.update(irregular).candidate);
 
     std::cout << "PASS: Strong irregular motion\n\n";
 
     // Test 4: Strong rhythmic motion
-    generateRhythmic(4.0f, 0.5f, 40.0f);
+    generateRhythmic(4.0f, 0.5f, 300.0f);
     MotionFeatures strong = extractFeatures(samples);
 
     printFeatures(strong);
@@ -123,7 +123,7 @@ int main() {
     // Test 5: Insufficient consecutive positive windows
     detector.reset();
 
-    for (int i = 0; i < 3; i++) {
+    for (uint32_t i = 0; i + 1 < REQUIRED_WINDOWS; i++) {
         DetectionResult result = detector.update(strong);
 
         assert(result.candidate);
