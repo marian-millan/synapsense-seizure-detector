@@ -1,6 +1,6 @@
 #include "seizure_detector.h"
 
-// Thresholds tuned on Marian's wrist recordings (imu-test/wearing_test.xlsx)
+// Thresholds tuned on wrist recordings (imu-test/wearing_test.xlsx)
 static constexpr float MIN_ACCEL_VARIANCE = 0.10f;// g^2
 static constexpr float MIN_GYRO_MEAN = 150.0f;// deg/s
 static constexpr float MIN_RHYTHMICITY = 0.30f;
