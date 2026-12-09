@@ -259,8 +259,7 @@ without stepping on each other.
 
 ## Limitations
 
-- Cancelling a pre-alert needs the phone. Double-tap to cancel on the watch
-  is an idea for later.
+- Cancelling a pre-alert needs the phone.
 - Detections during the 60 second cooldown, or while disarmed, are ignored.
 - With no battery connected the battery reading is meaningless.
 - The accelerometer offsets in `imu.cpp` were measured on one board.
