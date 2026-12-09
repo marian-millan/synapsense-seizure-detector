@@ -138,7 +138,7 @@ int main() {
     // Test 6: Sustained rhythmic motion
     detector.reset();
 
-    for (int i = 0; i < 3; i++) {
+    for (uint32_t i = 0; i + 1 < REQUIRED_WINDOWS; i++) {
         assert(!detector.update(strong).confirmed);
     }
 
@@ -165,7 +165,7 @@ int main() {
     result = detector.update(stationary);
     assert(!result.confirmed);
 
-    for (int i = 0; i < 3; i++) {
+    for (uint32_t i = 0; i + 1 < REQUIRED_WINDOWS; i++) {
         assert(!detector.update(strong).confirmed);
     }
 
