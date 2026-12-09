@@ -38,6 +38,18 @@ line in `platformio.ini` and upload again:
 -D PRINT_IMU=1
 ```
 
+### Seeing the detector values
+
+To see what the detector measures, set `-D PRINT_DET=1` in `platformio.ini`.
+The serial monitor then prints one line per check (twice a second):
+
+```
+DET: var 10.161, gyro 865.7, rhythm 0.90, freq 3.8 Hz -> DETECTED
+```
+
+With `PRINT_DET=0` it only prints checks that look seizure-like. This is
+handy for testing false alarms: any `DETECTED` during normal movement is one.
+
 ## LED
 
 | LED | Meaning |
@@ -127,8 +139,8 @@ seconds when it turns on so it can measure the gyro bias; if it's moving,
 it uses the saved values from `imu-test/` instead. The accelerometer offsets
 also come from there, and they belong to the board that was tested.
 
-The last 5 seconds (250 samples) are kept in a ring buffer. The detector can
-grab them, oldest first, with:
+The last 5 seconds (250 samples) are kept in a ring buffer. The detector
+grabs the samples it needs, oldest first, with:
 
 ```cpp
 ImuSample w[WINDOW_LEN];
@@ -144,6 +156,66 @@ IMU: 500 samples in 10 s, window 250/250, missed 0
 500 means it's really running at 50 Hz. `missed` counts ticks the loop was too
 busy to handle and should stay at 0. The first line after startup shows fewer
 samples because it includes the boot time.
+
+## Detection
+
+Twice a second the watch takes the last 2 seconds of samples (100) and works
+out a few numbers (`src/signal_processing.cpp`):
+
+- **gyro**: how fast the wrist is rotating on average, in °/s
+- **var**: how much the strength of the acceleration changes, in g²
+- **rhythm** and **freq**: how steadily the movement repeats and how many
+  times a second. This uses autocorrelation on the accelerometer axis that
+  moves the most: it compares the signal with a shifted copy of itself, and
+  a strong match means the movement repeats.
+
+A check counts as seizure-like when all of these are true
+(`src/seizure_detector.cpp`):
+
+| Value | Limit |
+|-------|-------|
+| gyro | at least 150 °/s |
+| var | at least 0.10 g² |
+| rhythm | at least 0.30 |
+| freq | 3 to 8 Hz |
+
+Six seizure-like checks in a row (about 4.5 seconds of shaking) count as a
+detection. The detector then calls `alertDetected(confidence)` and the alert
+flow above takes over. A long shake is only reported once, when it starts.
+
+The limits were tuned on Marian's wrist recordings
+(`imu-test/wearing_test.xlsx`):
+
+| Recording | Result |
+|-----------|--------|
+| sitting, typing, walking | no alarm |
+| running, brushing teeth, clapping | no alarm |
+| simulated seizure | detected |
+| strong simulated seizure | detected |
+| weak simulated seizure | missed |
+
+Running is ruled out by its low frequency, and clapping by its lower
+rotation speed. All the recordings are from one person, and the limits were
+tuned on the same data, so treat them as a starting point.
+
+### Testing the detector on a computer
+
+The detector code doesn't use anything Arduino-specific, so it can be tested
+on a laptop. From the `embedded-challenge` folder:
+
+```bash
+g++ -std=c++17 -I include src/signal_processing.cpp src/seizure_detector.cpp tests/test_detector.cpp -o test_detector
+./test_detector
+```
+
+`tests/test_recordings.cpp` runs the detector over recorded CSV files
+(`t_ms,ax,ay,az,gx,gy,gz`, at 50 or 100 Hz) and prints every detection.
+Build it the same way, then:
+
+```bash
+./test_recordings walking.csv running.csv
+./test_recordings --expect-none sitting.csv   # fails if anything is detected
+```
 
 ## Battery
 
@@ -167,20 +239,29 @@ battery-sense pin.
 ```
 include/        headers (what each part can do)
   led.h  imu.h  sampler.h  ble_link.h  alert.h  battery.h
+  signal_processing.h  seizure_detector.h
 src/
   main.cpp      setup and the main loop
   led.cpp       RGB LED, written straight to the GPIO registers
   imu.cpp       reads the accelerometer and gyroscope
   sampler.cpp   50 Hz timer interrupt and the 5 s ring buffer of samples
+  signal_processing.cpp  turns 2 s of samples into the detector values
+  seizure_detector.cpp   decides if those values look like a seizure
   ble_link.cpp  Bluetooth services (just moves data to and from the phone)
   alert.cpp     pre-alert, cancel, cooldown and the LED patterns
   battery.cpp   battery voltage with the ADC, written straight to its registers
+tests/          detector tests that run on a computer
+imu-test/       Marian's IMU test sketch, recordings and analysis
 ```
 
 Each part lives in its own file so we can work on them at the same time
 without stepping on each other.
 
-## Still to do
+## Limitations
 
-- Detection algorithm (it calls `alertDetected(confidence)` when it fires)
-- Cancel by double-tapping the watch, not just from the phone
+- Cancelling a pre-alert needs the phone. Double-tap to cancel on the watch
+  is an idea for later.
+- Detections during the 60 second cooldown, or while disarmed, are ignored.
+- With no battery connected the battery reading is meaningless.
+- The accelerometer offsets in `imu.cpp` were measured on one board.
+- This is a class prototype, not a medical device.
