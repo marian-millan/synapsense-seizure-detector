@@ -1,4 +1,5 @@
-<img width="461" height="773" alt="image" src="https://github.com/user-attachments/assets/891803c6-d853-496c-8ff0-a763e7743976" />
+<img width="340" height="393" alt="image" src="https://github.com/user-attachments/assets/652481a5-93b5-4ef1-9585-2c2505dd68d4" />
+
 
 
 # Embedded Challenge
