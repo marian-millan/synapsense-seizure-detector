@@ -1,8 +1,3 @@
-<img width="340" height="393" alt="image" src="https://github.com/user-attachments/assets/652481a5-93b5-4ef1-9585-2c2505dd68d4" />
-<img width="454" height="761" alt="image" src="https://github.com/user-attachments/assets/30278e3b-bbdb-41ab-86bd-ea25e0faf954" />
-
-
-
 # Embedded Challenge
 
 Embedded Challenge (Fall 2026) project: a wrist-worn device that watches
